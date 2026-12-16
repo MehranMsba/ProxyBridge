@@ -56,6 +56,8 @@ typedef struct PROCESS_RULE {
     UINT32 proxy_config_id;  // Which proxy config to route this rule through (0 = first available)
     BOOL localhost_via_proxy; // TRUE: connections to localhost (127.x / ::1) that match this rule are proxied; FALSE: they go direct
     BOOL enabled;
+    BOOL notify;             // TRUE: fire RuleNotifyCallback when this rule matches (rate-limited)
+    ULONGLONG last_notify_tick;
     struct PROCESS_RULE *next;
 } PROCESS_RULE;
 
@@ -215,8 +217,12 @@ extern UINT16 g_local_relay_port;
 // produced the last verdict (FALSE when nothing matched). Read right after check_process_rule*().
 extern __declspec(thread) BOOL g_tl_rule_localhost;
 extern __declspec(thread) UINT32 g_tl_rule_id;   // same for the id of the rule that produced the verdict (0 = none)
+extern __declspec(thread) BOOL g_tl_rule_notify;
+extern __declspec(thread) RuleAction g_tl_rule_action;
 extern LogCallback g_log_callback;
 extern ConnectionCallback g_connection_callback;
+extern RuleNotifyCallback g_rule_notify_callback;
+BOOL rule_try_notify(UINT32 rule_id);
 extern char  *g_pidtbl_buf;
 extern DWORD  g_pidtbl_cap;
 

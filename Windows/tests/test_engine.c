@@ -167,5 +167,24 @@ int main(void)
       ProxyBridge_DeleteProxyConfig(six); ProxyBridge_DeleteProxyConfig(ch); ProxyBridge_DeleteProxyConfig(h1);
     }
 
+    /* per-rule notification flag and 3-second cooldown */
+    {
+        UINT32 n1 = ProxyBridge_AddRule("notify.exe", "*", "*", "*", RULE_PROTOCOL_BOTH, RULE_ACTION_BLOCK, 0, FALSE);
+        CHECK(n1 != 0);
+        CHECK(m4("notify.exe", "8.8.8.8", 443) == RULE_ACTION_BLOCK && g_tl_rule_notify == FALSE);
+        CHECK(!rule_try_notify(n1));                                            /* notify off by default */
+        CHECK(ProxyBridge_SetRuleNotify(n1, TRUE));
+        CHECK(m4("notify.exe", "8.8.8.8", 443) == RULE_ACTION_BLOCK && g_tl_rule_notify == TRUE && g_tl_rule_id == n1);
+        CHECK(rule_try_notify(n1));                                             /* first match notifies */
+        CHECK(!rule_try_notify(n1));                                            /* immediate repeat suppressed by 3s cooldown */
+        ProxyBridge_DisableRule(n1);
+        CHECK(!rule_try_notify(n1));                                            /* disabled rule does not notify */
+        ProxyBridge_EnableRule(n1);
+        CHECK(ProxyBridge_SetRuleNotify(n1, FALSE));
+        CHECK(m4("notify.exe", "8.8.8.8", 443) == RULE_ACTION_BLOCK && g_tl_rule_notify == FALSE);
+        CHECK(!ProxyBridge_SetRuleNotify(999999, TRUE));
+        ProxyBridge_DeleteRule(n1);
+    }
+
     return pbtest_done("test_engine");
 }

@@ -73,6 +73,29 @@ volatile LONG port_direct_bitmap[2048]  = {0};  // 8 KB
 UINT16 g_local_relay_port = LOCAL_PROXY_PORT;
 LogCallback g_log_callback = NULL;
 ConnectionCallback g_connection_callback = NULL;
+RuleNotifyCallback g_rule_notify_callback = NULL;
+
+static void maybe_notify_rule(BOOL is_v6, const void *dest_addr, UINT16 dest_port, DWORD pid, RuleAction final_action, BOOL is_udp)
+{
+    if (g_rule_notify_callback == NULL || g_tl_rule_id == 0 || !g_tl_rule_notify || pid == 0)
+        return;
+    if (final_action != g_tl_rule_action)
+        return;
+    if (!rule_try_notify(g_tl_rule_id))
+        return;
+
+    char pname[MAX_PROCESS_NAME];
+    if (!get_process_name_from_pid(pid, pname, sizeof(pname)))
+        return;
+
+    char dstr[64];
+    if (is_v6)
+        inet_ntop(AF_INET6, dest_addr, dstr, sizeof(dstr));
+    else
+        format_ip_address(*(const UINT32 *)dest_addr, dstr, sizeof(dstr));
+
+    g_rule_notify_callback(g_tl_rule_id, extract_filename(pname), pid, dstr, dest_port, final_action, is_udp);
+}
 
 // The destination shown in the Connections log: "name (ip)" when the DNS snoop cache knows the name
 // (issue #247), else just the IP. ip6 is NULL for IPv4 (ip4 is in network order, as the cache keys it).
@@ -266,6 +289,8 @@ DWORD WINAPI packet_processor(LPVOID arg)
                     // Override PROXY to DIRECT for DHCPv6 ports (546=client, 547=server)
                     if (action6u == RULE_ACTION_PROXY && (dp == 546 || dp == 547))
                         action6u = RULE_ACTION_DIRECT;
+
+                    maybe_notify_rule(TRUE, ipv6_header->DstAddr, dp, pid6u, action6u, TRUE);
 
                     if (g_connection_callback != NULL && pid6u > 0)
                     {
@@ -464,6 +489,9 @@ DWORD WINAPI packet_processor(LPVOID arg)
                         action6 = RULE_ACTION_DIRECT;
                 }
 
+                if (tcp_header->Syn && !tcp_header->Ack)
+                    maybe_notify_rule(TRUE, ipv6_header->DstAddr, dp, pid6, action6, FALSE);
+
                 if (g_connection_callback != NULL && tcp_header->Syn && !tcp_header->Ack && pid6 > 0)
                 {
                     // Fold the 128-bit destination into a 32-bit dedup key so different
@@ -640,6 +668,8 @@ DWORD WINAPI packet_processor(LPVOID arg)
                     // Override PROXY to DIRECT for DHCP ports (67=server, 68=client)
                     if (action == RULE_ACTION_PROXY && (dest_port == 67 || dest_port == 68))
                         action = RULE_ACTION_DIRECT;
+
+                    maybe_notify_rule(FALSE, &dest_ip, dest_port, pid, action, TRUE);
 
                     // only log if callback is set
                     // reuse pid from check_process_rule
@@ -896,6 +926,9 @@ DWORD WINAPI packet_processor(LPVOID arg)
                 if (action == RULE_ACTION_PROXY && is_broadcast_or_multicast(orig_dest_ip))
                     action = RULE_ACTION_DIRECT;
 
+                if (tcp_header->Syn && !tcp_header->Ack)
+                    maybe_notify_rule(FALSE, &orig_dest_ip, orig_dest_port, pid, action, FALSE);
+
                 // only new TCP/SYN inital fist packet
                 if (g_connection_callback != NULL && tcp_header->Syn && !tcp_header->Ack && pid > 0)
                 {
@@ -1087,6 +1120,11 @@ PROXYBRIDGE_API void ProxyBridge_SetLogCallback(LogCallback callback)
 PROXYBRIDGE_API void ProxyBridge_SetConnectionCallback(ConnectionCallback callback)
 {
     g_connection_callback = callback;
+}
+
+PROXYBRIDGE_API void ProxyBridge_SetRuleNotifyCallback(RuleNotifyCallback callback)
+{
+    g_rule_notify_callback = callback;
 }
 
 PROXYBRIDGE_API void ProxyBridge_SetTrafficLoggingEnabled(BOOL enable)

@@ -387,6 +387,7 @@ void PB_ProfileLoad(const wchar_t* name, PBProfile* p)
                 u2w(json_str(r, "Action", "PROXY"), ru->action, 16);
                 ru->enabled = json_bool(r, "IsEnabled", 1);
                 ru->localhost = json_bool(r, "LocalhostViaProxy", oldGlobalLocalhost);
+                ru->notify = json_bool(r, "Notify", 0);
                 ru->cfgStoredId = (UINT32)json_long(r, "ProxyConfigId", 0);
             }
 
@@ -486,6 +487,7 @@ BOOL PB_ProfileSave(const wchar_t* name, const PBProfile* p)
         put_kv_str(&b, "      ", "Action", r->action, ",\n");
         sb_put(&b, "      \"IsEnabled\": "); sb_put(&b, r->enabled ? "true" : "false"); sb_put(&b, ",\n");
         sb_put(&b, "      \"LocalhostViaProxy\": "); sb_put(&b, r->localhost ? "true" : "false"); sb_put(&b, ",\n");
+        sb_put(&b, "      \"Notify\": "); sb_put(&b, r->notify ? "true" : "false"); sb_put(&b, ",\n");
         snprintf(tmp, sizeof(tmp), "%u", r->cfgStoredId);
         sb_put(&b, "      \"ProxyConfigId\": "); sb_put(&b, tmp); sb_put(&b, "\n");
         sb_put(&b, "    }");

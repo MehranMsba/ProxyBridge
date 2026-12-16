@@ -667,13 +667,13 @@ static void InitRulesList(HWND lv)
     // Checkboxes give the enable/disable toggle in the first column.
     DarkListView(lv, LVS_EX_CHECKBOXES);
     struct { int s; int w; } cols[] = {
-        {S_COL_ON, 36}, {S_COL_NAME, 130}, {S_COL_APPS, 160}, {S_COL_HOSTS, 200}, {S_COL_PORTS, 60},
-        {S_COL_PROTO, 55}, {S_COL_ACTION, 65}, {S_COL_CFG, 190}
+        {S_COL_ON, 36}, {S_COL_NAME, 125}, {S_COL_APPS, 150}, {S_COL_HOSTS, 180}, {S_COL_PORTS, 55},
+        {S_COL_PROTO, 50}, {S_COL_ACTION, 60}, {S_COL_CFG, 175}, {S_COL_NOTIFY, 50}
     };
     LVCOLUMNW c; c.mask = LVCF_TEXT | LVCF_WIDTH;
-    for (int i = 0; i < 8; i++) { c.pszText = (LPWSTR)T(cols[i].s); c.cx = cols[i].w; ListView_InsertColumn(lv, i, &c); }
+    for (int i = 0; i < 9; i++) { c.pszText = (LPWSTR)T(cols[i].s); c.cx = cols[i].w; ListView_InsertColumn(lv, i, &c); }
     SetWindowSubclass(lv, ListDarkSubProc, 3, 0);
-    FillColumns(lv, 8);
+    FillColumns(lv, 9);
 }
 
 // "n of m rules" while a search is active; reordering is only offered on the full list.
@@ -709,6 +709,7 @@ static void RefreshRulesList(HWND lv)
         ListView_SetItemText(lv, row, 6, (LPWSTR)r->action);
         wchar_t cfg[200]; RuleProxyLabel(r, cfg, 200);
         ListView_SetItemText(lv, row, 7, cfg);
+        ListView_SetItemText(lv, row, 8, (LPWSTR)(r->notify ? T(S_YES) : L"\x2014"));
         ListView_SetCheckState(lv, row, r->enabled ? TRUE : FALSE);
     }
     g_rulesRefreshing = FALSE;
@@ -1126,6 +1127,7 @@ INT_PTR CALLBACK RuleEditDlgProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         SetDlgItemTextW(dlg, IDC_RE_EX_HOSTS,   T(S_EX_HOSTS));
         SetDlgItemTextW(dlg, IDC_RE_EX_PORTS,   T(S_EX_PORTS));
         SetDlgItemTextW(dlg, IDC_RE_UDPNOTE,    T(S_UDP_NOTE));
+        SetDlgItemTextW(dlg, IDC_RE_NOTIFY,     T(S_CHK_NOTIFY));
         SetDlgItemTextW(dlg, IDC_RE_LOCALHOST,  T(S_CHK_LOCALHOST));
         SetDlgItemTextW(dlg, IDC_RE_EX_LOCAL,   T(S_EX_LOCALHOST));
         SetDlgItemTextW(dlg, IDOK,            T(S_BTN_OK));
@@ -1184,6 +1186,7 @@ INT_PTR CALLBACK RuleEditDlgProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         }
         SendMessageW(ac, CB_SETCURSEL, target, 0);
         CheckDlgButton(dlg, IDC_RE_ENABLED, r->enabled ? BST_CHECKED : BST_UNCHECKED);
+        CheckDlgButton(dlg, IDC_RE_NOTIFY, r->notify ? BST_CHECKED : BST_UNCHECKED);
         CheckDlgButton(dlg, IDC_RE_LOCALHOST, r->localhost ? BST_CHECKED : BST_UNCHECKED);
         RuleSyncLocalhostVisibility(dlg);
         InitDarkMode(dlg);
@@ -1261,6 +1264,7 @@ INT_PTR CALLBACK RuleEditDlgProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
             else                { lstrcpynW(r->action, L"PROXY",  16);
                                   r->cfgStoredId = (UINT32)SendMessageW(ac, CB_GETITEMDATA, asel, 0); }
             r->enabled = (IsDlgButtonChecked(dlg, IDC_RE_ENABLED) == BST_CHECKED) ? 1 : 0;
+            r->notify = (IsDlgButtonChecked(dlg, IDC_RE_NOTIFY) == BST_CHECKED) ? 1 : 0;
             r->localhost = (asel >= 2 && IsDlgButtonChecked(dlg, IDC_RE_LOCALHOST) == BST_CHECKED) ? 1 : 0;   // only for PROXY rules
             EndDialog(dlg, 1);
             return TRUE;
@@ -1310,7 +1314,7 @@ INT_PTR CALLBACK RulesDlgProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         RefreshRulesList(GetDlgItem(dlg, IDC_RL_LIST));
         return TRUE;
     case WM_SIZE:
-        FillColumns(GetDlgItem(dlg, IDC_RL_LIST), 8);
+        FillColumns(GetDlgItem(dlg, IDC_RL_LIST), 9);
         return FALSE;
     PB_DARK_CTLCOLORS;
     case WM_NOTIFY:

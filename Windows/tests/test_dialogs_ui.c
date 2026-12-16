@@ -79,6 +79,8 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE hPrev, PWSTR cmd, int show)
       Combo(IDC_RE_ACTION, 2);  CHECK(Visible(IDC_RE_LOCALHOST) && Checked(IDC_RE_LOCALHOST));              /* back to a proxy: shown, still ticked */
 
       /* OK: multi-line, messy host text is cleaned into one ';' list; the rule picks up every field */
+      CHECK(Visible(IDC_RE_NOTIFY) && !Checked(IDC_RE_NOTIFY));
+      CheckDlgButton(g_dlg, IDC_RE_NOTIFY, BST_CHECKED);
       Set(IDC_RE_NAME, L"");
       Set(IDC_RE_HOSTS, L"  a.com ;\r\n b.org ,\r\n\r\n 10.0.0.0\r\n");
       Set(IDC_RE_PORTS, L"");
@@ -86,7 +88,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE hPrev, PWSTR cmd, int show)
       SendMessageW(g_dlg, WM_COMMAND, MAKEWPARAM(IDOK, BN_CLICKED), (LPARAM)GetDlgItem(g_dlg, IDOK));
       CHECK(!wcscmp(r.name, L"ProxyBridge Rule"));                                                         /* empty name gets the default */
       CHECK(!wcscmp(r.hosts, L"a.com;b.org;10.0.0.0"));                                                    /* blanks, line breaks and empty entries removed */
-      CHECK(!wcscmp(r.ports, L"*") && !wcscmp(r.action, L"PROXY") && r.cfgStoredId == 2 && r.localhost == 1 && r.enabled == 1);
+      CHECK(!wcscmp(r.ports, L"*") && !wcscmp(r.action, L"PROXY") && r.cfgStoredId == 2 && r.localhost == 1 && r.enabled == 1 && r.notify == 1);
       DestroyWindow(g_dlg); }
 
     /* "Default" (item 2) is saved as a proxy rule with stored id 0, and opens selected again */

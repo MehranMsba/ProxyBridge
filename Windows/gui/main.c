@@ -77,6 +77,7 @@ typedef void (WINAPI *fnFlushMenuThemes)(void);
 #define WM_APP_TRAY  (WM_APP + 3)
 #define WM_APP_TESTLINE (WM_APP + 4)   // proxy-checker worker -> one log line
 #define WM_APP_TESTDONE (WM_APP + 5)   // proxy-checker worker -> testing finished
+#define WM_APP_RULENOTIFY (WM_APP + 21) // rule matched with Notify enabled -> tray toast
 
 #define APP_TITLE     L"ProxyBridge"
 #define WND_CLASS     L"ProxyBridgeNativeMainWnd"
@@ -241,6 +242,33 @@ static void PBConnCb(const char* proc, DWORD pid, const char* ip, unsigned short
     free(wp); free(wi); free(wf);
 }
 
+typedef struct {
+    UINT32 ruleId;
+    DWORD  pid;
+    UINT16 port;
+    UINT8  action;
+    UINT8  isUdp;
+    wchar_t proc[128];
+    wchar_t ip[64];
+} RuleNotifyMsg;
+
+static void PBRuleNotifyCb(UINT32 ruleId, const char* proc, DWORD pid,
+                           const char* ip, unsigned short port, PBRuleAction action, BOOL isUdp)
+{
+    if (!g_hMain) return;
+    RuleNotifyMsg* m = (RuleNotifyMsg*)calloc(1, sizeof(*m));
+    if (!m) return;
+    m->ruleId = ruleId;
+    m->pid    = pid;
+    m->port   = port;
+    m->action = (UINT8)action;
+    m->isUdp  = isUdp ? 1 : 0;
+    MultiByteToWideChar(CP_UTF8, 0, proc ? proc : "?", -1, m->proc, ARRAYSIZE(m->proc));
+    MultiByteToWideChar(CP_UTF8, 0, ip ? ip : "?", -1, m->ip, ARRAYSIZE(m->ip));
+    if (!PostMessageW(g_hMain, WM_APP_RULENOTIFY, 0, (LPARAM)m))
+        free(m);
+}
+
 // profile apply / persist
 static void SaveActive(void) { PB_ProfileSave(g_activeProfile, &g_profile); }
 
@@ -365,6 +393,7 @@ static void ApplyRules(void)
                                     (PBRuleProtocol)ProtoIdx(r->proto), (PBRuleAction)ActionIdx(r->action),
                                     ResolveNativeCfg(r->cfgStoredId), r->localhost != 0);
         if (r->nativeId && !r->enabled) g_api.DisableRule(r->nativeId);
+        if (r->nativeId && r->notify && g_api.SetRuleNotify) g_api.SetRuleNotify(r->nativeId, TRUE);
         free(s);
     }
 }
@@ -378,6 +407,7 @@ static UINT32 EngineAddRule(PBRule* r)
                               (PBRuleProtocol)ProtoIdx(r->proto), (PBRuleAction)ActionIdx(r->action),
                               ResolveNativeCfg(r->cfgStoredId), r->localhost != 0);
     if (id && !r->enabled) g_api.DisableRule(id);
+    if (id && r->notify && g_api.SetRuleNotify) g_api.SetRuleNotify(id, TRUE);
     free(s);
     return id;
 }
@@ -390,6 +420,7 @@ static void EngineEditRule(PBRule* r)
                    (PBRuleProtocol)ProtoIdx(r->proto), (PBRuleAction)ActionIdx(r->action),
                    ResolveNativeCfg(r->cfgStoredId), r->localhost != 0);
     if (r->enabled) g_api.EnableRule(r->nativeId); else g_api.DisableRule(r->nativeId);
+    if (r->nativeId && g_api.SetRuleNotify) g_api.SetRuleNotify(r->nativeId, r->notify != 0);
     free(s);
 }
 
@@ -988,8 +1019,43 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         return 0;
     }
     case WM_APP_FLOWS: FlowsOnResult((UINT32)wp); return 0;
+    case WM_APP_RULENOTIFY:
+    {
+        RuleNotifyMsg* m = (RuleNotifyMsg*)lp;
+        if (m)
+        {
+            const wchar_t* ruleName = L"ProxyBridge Rule";
+            for (int i = 0; i < g_profile.ruleCount; i++)
+            {
+                if (g_profile.rule[i].nativeId == m->ruleId)
+                {
+                    if (g_profile.rule[i].name[0]) ruleName = g_profile.rule[i].name;
+                    break;
+                }
+            }
+            if (g_trayAdded)
+            {
+                const wchar_t* act = (m->action == PB_ACTION_BLOCK) ? L"BLOCK"
+                                   : (m->action == PB_ACTION_DIRECT) ? L"DIRECT" : L"PROXY";
+                const wchar_t* proto = m->isUdp ? L"UDP" : L"TCP";
+                _snwprintf_s(g_tray.szInfoTitle, ARRAYSIZE(g_tray.szInfoTitle), _TRUNCATE,
+                             L"ProxyBridge: %s", ruleName);
+                _snwprintf_s(g_tray.szInfo, ARRAYSIZE(g_tray.szInfo), _TRUNCATE,
+                             L"%s (PID %lu) -> %s:%u (%s / %s)",
+                             m->proc, (unsigned long)m->pid, m->ip, (unsigned)m->port, proto, act);
+                g_tray.uFlags = NIF_INFO;
+                g_tray.dwInfoFlags = NIIF_INFO;
+                Shell_NotifyIconW(NIM_MODIFY, &g_tray);
+                g_tray.szInfo[0] = 0;
+                g_tray.szInfoTitle[0] = 0;
+                g_tray.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
+            }
+            free(m);
+        }
+        return 0;
+    }
     case WM_APP_TRAY:
-        if (LOWORD(lp) == WM_LBUTTONDBLCLK) ShowMainWindow(hwnd);
+        if (LOWORD(lp) == WM_LBUTTONDBLCLK || LOWORD(lp) == NIN_BALLOONUSERCLICK) ShowMainWindow(hwnd);
         else if (LOWORD(lp) == WM_RBUTTONUP)
         {
             POINT pt; GetCursorPos(&pt);
@@ -1329,6 +1395,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE hPrev, PWSTR cmd, int show)
     g_api.SetEnabled(g_proxyEnabled);
     g_api.SetLogCallback(PBLogCb);
     g_api.SetConnectionCallback(PBConnCb);
+    if (g_api.SetRuleNotifyCallback) g_api.SetRuleNotifyCallback(PBRuleNotifyCb);
     ApplyConfigs();
     g_started = g_api.Start();
     if (g_started) { ApplyRules(); LogStoreAdd(&g_actStore, T(S_STARTED)); }

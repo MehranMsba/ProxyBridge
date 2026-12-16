@@ -25,6 +25,7 @@ static HANDLE           g_ipcTestDone = NULL;
 static volatile LONG    g_ipcTestResult = -1;
 static PBLogCallback        g_ipcLogCb = NULL;
 static PBConnectionCallback g_ipcConnCb = NULL;
+static PBRuleNotifyCallback g_ipcRuleNotifyCb = NULL;
 static PBTestLogCallback    g_ipcTestCb = NULL;
 static void*                g_ipcTestUser = NULL;
 
@@ -61,6 +62,15 @@ static DWORD WINAPI PbIpcReader(LPVOID arg)
         {
             UINT32 rc = PbR_U32(&r);
             if (r.ok) { InterlockedExchange(&g_ipcTestResult, (LONG)rc); SetEvent(g_ipcTestDone); }
+        }
+        else if (type == PBEVT_RULE_NOTIFY)
+        {
+            UINT32 ruleId = PbR_U32(&r);
+            PbR_Str(&r, a, sizeof(a), NULL); UINT32 pid = PbR_U32(&r);
+            PbR_Str(&r, b, sizeof(b), NULL); UINT32 port = PbR_U32(&r);
+            UINT32 action = PbR_U32(&r); UINT32 isUdp = PbR_U32(&r);
+            if (r.ok && g_ipcRuleNotifyCb)
+                g_ipcRuleNotifyCb(ruleId, a, pid, b, (unsigned short)port, (PBRuleAction)action, isUdp != 0);
         }
     }
     SetEvent(g_ipcTestDone);   // service went away: release a pending proxy test
@@ -168,6 +178,8 @@ static UINT32 IpcGetFlows(PBFlow *out, UINT32 max)
     return i == n ? n : 0;
 }
 static void IpcSetEnabled(BOOL v)     { PBIPC_BEGIN(PBOP_SET_ENABLED);     PbW_U32(&_w, v != 0); PbIpcCall(_b, _w.len); }
+static BOOL IpcSetRuleNotify(UINT32 id, BOOL v) { PBIPC_BEGIN(PBOP_SET_RULE_NOTIFY); PbW_U32(&_w, id); PbW_U32(&_w, v != 0); PBIPC_END(); }
+static void IpcSetRuleNotifyCallback(PBRuleNotifyCallback cb) { g_ipcRuleNotifyCb = cb; }
 static void IpcSetLogCallback(PBLogCallback cb)               { g_ipcLogCb = cb; }
 static void IpcSetConnectionCallback(PBConnectionCallback cb) { g_ipcConnCb = cb; }
 static BOOL IpcStart(void) { PBIPC_BEGIN(PBOP_START); PBIPC_END(); }
@@ -282,6 +294,7 @@ static int PB_LoadService(PBApi* api)
     api->EnableRule = IpcEnableRule;               api->DisableRule = IpcDisableRule;
     api->DeleteRule = IpcDeleteRule;               api->EditRule = IpcEditRule;
     api->MoveRuleToPosition = IpcMoveRule;         api->GetRulePosition = IpcGetRulePos;
+    api->SetRuleNotify = IpcSetRuleNotify;         api->SetRuleNotifyCallback = IpcSetRuleNotifyCallback;
     api->SetLogCallback = IpcSetLogCallback;
     api->SetConnectionCallback = IpcSetConnectionCallback;
     api->SetTrafficLoggingEnabled = IpcSetTrafficLog;   api->SetEnabled = IpcSetEnabled;   api->SetLogEveryConnection = IpcSetLogAll;

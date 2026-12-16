@@ -153,6 +153,7 @@
 #define IDC_RE_LOCALHOST           444   // "also proxy localhost" checkbox
 #define IDC_RE_EX_LOCAL            445   // its hint text
 #define IDC_RE_RUNNING             446   // "Running..." (pick from running programs)
+#define IDC_RE_NOTIFY              447   // "show Windows notification when rule matches" checkbox
 
 // Name-input dialog (new profile)
 // Running-programs picker

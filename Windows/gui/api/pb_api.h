@@ -34,6 +34,9 @@ typedef void (*PBLogCallback)(const char* message);
 typedef void (*PBConnectionCallback)(const char* process_name, DWORD pid,
                                      const char* dest_ip, unsigned short dest_port,
                                      const char* proxy_info);
+typedef void (*PBRuleNotifyCallback)(UINT32 rule_id, const char* process_name, DWORD pid,
+                                     const char* dest_ip, unsigned short dest_port,
+                                     PBRuleAction action, BOOL is_udp);
 
 // exported function pointer typedefs
 typedef UINT32 (*PFN_AddProxyConfig)(PBProxyType, const char*, unsigned short, const char*, const char*, BOOL);
@@ -49,6 +52,8 @@ typedef BOOL   (*PFN_DeleteRule)(UINT32);
 typedef BOOL   (*PFN_EditRule)(UINT32, const char*, const char*, const char*, const char*, PBRuleProtocol, PBRuleAction, UINT32, BOOL);
 typedef BOOL   (*PFN_MoveRuleToPosition)(UINT32, UINT32);
 typedef UINT32 (*PFN_GetRulePosition)(UINT32);
+typedef BOOL   (*PFN_SetRuleNotify)(UINT32, BOOL);
+typedef void   (*PFN_SetRuleNotifyCallback)(PBRuleNotifyCallback);
 typedef void   (*PFN_SetLogCallback)(PBLogCallback);
 typedef void   (*PFN_SetConnectionCallback)(PBConnectionCallback);
 typedef void   (*PFN_SetTrafficLoggingEnabled)(BOOL);
@@ -74,6 +79,8 @@ typedef struct {
     PFN_EditRule                  EditRule;
     PFN_MoveRuleToPosition        MoveRuleToPosition;
     PFN_GetRulePosition           GetRulePosition;
+    PFN_SetRuleNotify             SetRuleNotify;
+    PFN_SetRuleNotifyCallback     SetRuleNotifyCallback;
     PFN_SetLogCallback            SetLogCallback;
     PFN_SetConnectionCallback     SetConnectionCallback;
     PFN_SetTrafficLoggingEnabled  SetTrafficLoggingEnabled;
@@ -121,6 +128,8 @@ static BOOL PB_LoadDirect(PBApi* api)
     PB_BIND(EditRule,                 "EditRule");
     PB_BIND(MoveRuleToPosition,       "MoveRuleToPosition");
     PB_BIND(GetRulePosition,          "GetRulePosition");
+    PB_BIND(SetRuleNotify,            "SetRuleNotify");
+    PB_BIND(SetRuleNotifyCallback,    "SetRuleNotifyCallback");
     PB_BIND(SetLogCallback,           "SetLogCallback");
     PB_BIND(SetConnectionCallback,    "SetConnectionCallback");
     PB_BIND(SetTrafficLoggingEnabled, "SetTrafficLoggingEnabled");

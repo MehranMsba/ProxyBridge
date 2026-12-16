@@ -43,6 +43,7 @@ enum {
     S_M_ZOOM_IN, S_M_ZOOM_OUT, S_M_ZOOM_RESET, S_DEFAULT, S_BTN_SETDEFAULT,
     S_DLG_CHAIN, S_BTN_ADDCHAIN, S_G_CHAIN, S_CHAIN_COUNT, S_ERR_CHAIN, S_CHAIN_NOTEST, S_CHAIN_REMOVE_Q, S_CFG_REMOVE_RULES, S_CONTINUE_Q, S_CHAIN_NEEDPROXY,
     S_M_EXIT,
+    S_CHK_NOTIFY, S_COL_NOTIFY, S_YES,
     S_COUNT
 };
 
@@ -241,6 +242,9 @@ static const wchar_t* const g_strings[S_COUNT][2] = {
     /* S_CONTINUE_Q       */ { L"Continue?", L"继续吗？" },
     /* S_CHAIN_NEEDPROXY  */ { L"Add at least 2 proxies first. A chain is made of them.", L"请先添加至少 2 个代理，代理链由它们组成。" },
     /* S_M_EXIT           */ { L"Exit\tCtrl+Q", L"退出\tCtrl+Q" },
+    /* S_CHK_NOTIFY       */ { L"Show Windows notification when rule is used", L"规则匹配时显示 Windows 通知" },
+    /* S_COL_NOTIFY       */ { L"Notify", L"通知" },
+    /* S_YES              */ { L"Yes", L"是" },
 };
 
 static const wchar_t* T(int id) { return g_strings[id][g_lang ? 1 : 0]; }

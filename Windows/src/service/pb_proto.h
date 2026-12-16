@@ -19,7 +19,7 @@
 #define PB_SERVICE_NAME  L"ProxyBridgeSvc"
 #define PB_PIPE_CTL      L"\\\\.\\pipe\\ProxyBridgeCtl"
 #define PB_PIPE_EVT      L"\\\\.\\pipe\\ProxyBridgeEvt"
-#define PB_PROTO_VERSION 6   // 6: rule id per flow; 5: PBOP_GET_FLOWS (live connections); 4: PBOP_SET_LOG_ALL; 3: PBOP_SET_ENABLED (main switch); 2: per-rule localhost flag
+#define PB_PROTO_VERSION 7   // 7: per-rule notify & PBEVT_RULE_NOTIFY; 6: rule id per flow; 5: PBOP_GET_FLOWS (live connections); 4: PBOP_SET_LOG_ALL; 3: PBOP_SET_ENABLED (main switch); 2: per-rule localhost flag
 #define PB_MSG_MAX       (64u * 1024u)
 #define PB_STR_MAX       (32u * 1024u)
 #define PB_NULL_STR      0xFFFFFFFFu
@@ -43,8 +43,9 @@ enum {
     PBOP_STOP,                // () -> bool
     PBOP_SET_ENABLED,         // bool -> 0   (main switch: 0 pauses all rules for new connections)
     PBOP_SET_LOG_ALL,         // bool -> 0   (1 = log every new connection, no de-duplication)
-    PBOP_GET_FLOWS            // u32 max -> u32 count, then per flow: u32 idLo, idHi, pid, flags (1 = UDP, 2 = IPv6), port,
+    PBOP_GET_FLOWS,           // u32 max -> u32 count, then per flow: u32 idLo, idHi, pid, flags (1 = UDP, 2 = IPv6), port,
                               //            proxyId, ruleId, ageMs (0xFFFFFFFF = unknown), sentLo, sentHi, recvLo, recvHi, str name, str host
+    PBOP_SET_RULE_NOTIFY      // id, notify -> bool
 };
 #define PB_FLOW_ROW_MAX (12u * 4u + (4u + 39u) + (4u + 63u))   // largest encoded flow row, in bytes
 
@@ -52,7 +53,8 @@ enum {
     PBEVT_LOG = 1,            // str message
     PBEVT_CONN,               // str process, u32 pid, str ip, u32 port, str info
     PBEVT_TEST_LINE,          // str line
-    PBEVT_TEST_DONE           // u32 result (int)
+    PBEVT_TEST_DONE,          // u32 result (int)
+    PBEVT_RULE_NOTIFY         // u32 rule_id, str process, u32 pid, str ip, u32 port, u32 action, u32 is_udp
 };
 
 // writer

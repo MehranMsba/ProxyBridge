@@ -14,7 +14,8 @@
 static struct { PBProxyType type; char ip[64]; unsigned short port; char user[64], pass[64]; BOOL userNull, passNull, sd; UINT32 id; int calls; } P;
 static struct { UINT32 id; char proc[128], hosts[128], ports[64], domains[128]; BOOL procNull, hostsNull, portsNull, domainsNull;
                 PBRuleProtocol proto; PBRuleAction act; UINT32 cfg; BOOL localhost; int adds, edits; } R;
-static UINT32 g_enabled, g_disabled, g_deleted, g_moveId, g_movePos, g_posQuery, g_delProxy;
+static UINT32 g_enabled, g_disabled, g_deleted, g_moveId, g_movePos, g_posQuery, g_delProxy, g_notifyId;
+static int g_notifyVal = -1;
 static int g_trafficArg = -1, g_enableArg = -1, g_logAllArg = -1, g_cleared = 0, g_started = 0, g_stopped = 0;
 
 static void cp(char* d, size_t n, const char* s) { if (s) strncpy_s(d, n, s, _TRUNCATE); else d[0] = 0; }   /* long fuzz strings are cut, not fatal */
@@ -29,6 +30,7 @@ static BOOL   SDisable(UINT32 id) { g_disabled = id; return TRUE; }
 static BOOL   SDelete(UINT32 id)  { g_deleted = id; return TRUE; }
 static BOOL   SMove(UINT32 id, UINT32 pos) { g_moveId = id; g_movePos = pos; return TRUE; }
 static UINT32 SGetPos(UINT32 id)  { g_posQuery = id; return 5; }
+static BOOL   SSetNotify(UINT32 id, BOOL v) { g_notifyId = id; g_notifyVal = v ? 1 : 0; return TRUE; }
 static void   STraffic(BOOL v) { g_trafficArg = v; }
 static void   SEnabled(BOOL v) { g_enableArg = v; }
 static void   SLogAll(BOOL v)  { g_logAllArg = v; }
@@ -62,7 +64,7 @@ int main(void)
     setvbuf(stdout, NULL, _IONBF, 0);
     g_api.AddProxyConfig = SAddProxy; g_api.EditProxyConfig = SEditProxy; g_api.DeleteProxyConfig = SDelProxy;
     g_api.AddRule = SAddRule; g_api.EditRule = SEditRule; g_api.EnableRule = SEnable; g_api.DisableRule = SDisable; g_api.DeleteRule = SDelete;
-    g_api.MoveRuleToPosition = SMove; g_api.GetRulePosition = SGetPos;
+    g_api.MoveRuleToPosition = SMove; g_api.GetRulePosition = SGetPos; g_api.SetRuleNotify = SSetNotify;
     g_api.SetTrafficLoggingEnabled = STraffic; g_api.SetEnabled = SEnabled; g_api.SetLogEveryConnection = SLogAll; g_api.ClearConnectionLogs = SClear;
     g_api.Start = SStart; g_api.Stop = SStop; g_api.TestProxyConfigEx = NULL; g_api.GetFlows = SGetFlows;
     UINT32 ret;
@@ -100,6 +102,8 @@ int main(void)
     begin(PBOP_DELETE_RULE);  PbW_U32(&W, 8); CHECK(run(&ret) && g_deleted == 8);
     begin(PBOP_MOVE_RULE);    PbW_U32(&W, 2); PbW_U32(&W, 9); CHECK(run(&ret) && g_moveId == 2 && g_movePos == 9);
     begin(PBOP_GET_RULE_POS); PbW_U32(&W, 3); CHECK(run(&ret) && ret == 5 && g_posQuery == 3);
+    begin(PBOP_SET_RULE_NOTIFY); PbW_U32(&W, 7); PbW_U32(&W, 1); CHECK(run(&ret) && ret == 1 && g_notifyId == 7 && g_notifyVal == 1);
+    begin(PBOP_SET_RULE_NOTIFY); PbW_U32(&W, 7); PbW_U32(&W, 0); CHECK(run(&ret) && ret == 1 && g_notifyId == 7 && g_notifyVal == 0);
     begin(PBOP_ENABLE_RULE);  CHECK(!run(&ret));                                                  /* missing id */
 
     begin(PBOP_SET_TRAFFIC_LOG); PbW_U32(&W, 1); CHECK(run(&ret) && g_trafficArg == 1);

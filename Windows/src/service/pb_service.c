@@ -82,6 +82,14 @@ static void OnConn(const char *proc, DWORD pid, const char *ip, unsigned short p
     if (w.ok) SendEvent(b, w.len);
 }
 
+static void OnRuleNotify(UINT32 rule_id, const char *proc, DWORD pid, const char *ip, UINT16 port, PBRuleAction action, BOOL is_udp)
+{
+    BYTE b[8192]; PbW w; PbW_Init(&w, b, sizeof(b));
+    PbW_U32(&w, PBEVT_RULE_NOTIFY); PbW_U32(&w, rule_id); PbW_Str(&w, proc); PbW_U32(&w, pid);
+    PbW_Str(&w, ip); PbW_U32(&w, port); PbW_U32(&w, (UINT32)action); PbW_U32(&w, is_udp ? 1u : 0u);
+    if (w.ok) SendEvent(b, w.len);
+}
+
 // proxy test runs on its own thread so the request that started it returns immediately
 static volatile LONG g_test_busy = 0;
 typedef struct { UINT32 id; char host[512]; unsigned short port; } TestJob;
@@ -168,6 +176,7 @@ static BOOL Dispatch(const BYTE *req, DWORD reqLen, PbW *resp)
     case PBOP_DELETE_RULE:  { UINT32 id = PbR_U32(&r); if (!r.ok) return FALSE; ret = g_api.DeleteRule(id);  break; }
     case PBOP_MOVE_RULE:    { UINT32 id = PbR_U32(&r), pos = PbR_U32(&r); if (!r.ok) return FALSE; ret = g_api.MoveRuleToPosition(id, pos); break; }
     case PBOP_GET_RULE_POS: { UINT32 id = PbR_U32(&r); if (!r.ok) return FALSE; ret = g_api.GetRulePosition(id); break; }
+    case PBOP_SET_RULE_NOTIFY: { UINT32 id = PbR_U32(&r), v = PbR_U32(&r); if (!r.ok) return FALSE; ret = g_api.SetRuleNotify ? g_api.SetRuleNotify(id, v != 0) : FALSE; break; }
 
     case PBOP_SET_TRAFFIC_LOG:  { UINT32 v = PbR_U32(&r); if (!r.ok) return FALSE; g_api.SetTrafficLoggingEnabled(v != 0); break; }
     case PBOP_CLEAR_CONN_LOGS:  g_api.ClearConnectionLogs(); break;
@@ -277,6 +286,7 @@ static void ServeClient(void)
     if (!PB_LoadDirect(&g_api)) return;
     g_api.SetLogCallback(OnLog);
     g_api.SetConnectionCallback(OnConn);
+    if (g_api.SetRuleNotifyCallback) g_api.SetRuleNotifyCallback(OnRuleNotify);
     InterlockedExchange(&g_evt_live, 1);
 
     for (;;)
@@ -294,6 +304,7 @@ static void ServeClient(void)
     if (g_api.Stop) g_api.Stop();
     if (g_api.SetLogCallback) g_api.SetLogCallback(NULL);
     if (g_api.SetConnectionCallback) g_api.SetConnectionCallback(NULL);
+    if (g_api.SetRuleNotifyCallback) g_api.SetRuleNotifyCallback(NULL);
     PB_UnloadDirect(&g_api);
 }
 

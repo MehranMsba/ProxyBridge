@@ -75,19 +75,19 @@ int main(void)
     CHECK(h.ruleCount == 3 && wcscmp(h.rule[0].hosts, g.rule[0].hosts) == 0);
     CHECK(wcscmp(h.rule[1].hosts, L"192.168.*.*;example.org") == 0);                  /* same entries, IPs first */
 
-    /* 3. per-rule localhost and Log Every Connection round-trip */
+    /* 3. per-rule localhost, Notify, and Log Every Connection round-trip */
     memset(&g, 0, sizeof g);
     g.ruleCount = 2; g.logEveryConnection = 1;
     for (int i = 0; i < 2; i++)
     {
         PBRule* r = &g.rule[i];
         wcscpy_s(r->name, 128, i ? L"b" : L"a"); wcscpy_s(r->proc, PB_APPS_MAX, L"*"); wcscpy_s(r->hosts, PB_HOSTS_MAX, L"*");
-        wcscpy_s(r->ports, 128, L"*"); wcscpy_s(r->proto, 8, L"TCP"); wcscpy_s(r->action, 16, L"PROXY"); r->enabled = 1; r->localhost = i;   /* a: off, b: on */
+        wcscpy_s(r->ports, 128, L"*"); wcscpy_s(r->proto, 8, L"TCP"); wcscpy_s(r->action, 16, L"PROXY"); r->enabled = 1; r->localhost = i; r->notify = i;   /* a: off, b: on */
     }
     g.defaultCfgId = 7;
     CHECK(PB_ProfileSave(L"flags", &g));
     PB_ProfileLoad(L"flags", &h);
-    CHECK(h.ruleCount == 2 && h.rule[0].localhost == 0 && h.rule[1].localhost == 1 && h.logEveryConnection == 1);
+    CHECK(h.ruleCount == 2 && h.rule[0].localhost == 0 && h.rule[1].localhost == 1 && h.rule[0].notify == 0 && h.rule[1].notify == 1 && h.logEveryConnection == 1);
     CHECK(h.defaultCfgId == 7);   /* the default proxy server survives save + load */
     {   /* a proxy chain: its type and the order of its proxies survive save + load */
         memset(&g, 0, sizeof g);

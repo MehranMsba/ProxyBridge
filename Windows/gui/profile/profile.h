@@ -45,6 +45,7 @@ typedef struct {
     wchar_t action[16];           // "PROXY" | "DIRECT" | "BLOCK"
     int     enabled;
     int     localhost;            // 1 = connections to localhost (127.x / ::1) matching this rule are proxied too
+    int     notify;               // 1 = show Windows notification when this rule is used
     UINT32  cfgStoredId;          // ProxyConfigId as written in the profile
 } PBRule;
 
